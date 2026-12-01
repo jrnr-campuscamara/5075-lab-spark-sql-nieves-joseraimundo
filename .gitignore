@@ -1,0 +1,33 @@
+# --- Spark / Hive (metastore local y warehouse) ---
+metastore_db/
+spark-warehouse/
+derby.log
+
+# --- Logs ---
+*.log
+logs/
+
+# --- Checkpoints locales de Structured Streaming ---
+checkpoints/
+checkpoint/
+
+# --- Caché de dependencias (Ivy / Maven) ---
+.ivy2/
+.m2/
+
+# --- Python ---
+__pycache__/
+*.pyc
+.venv/
+.ipynb_checkpoints/
+
+# --- Ficheros CRC / temporales de Hadoop ---
+*.crc
+_temporary/
+
+# --- IDE y sistema operativo ---
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
