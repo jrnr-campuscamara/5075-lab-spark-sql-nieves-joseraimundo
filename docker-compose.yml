@@ -1,0 +1,164 @@
+# ==============================================================================
+# Módulo 5075 - Big Data Aplicado (IABD - RD 279/2021)
+# Ecosistema Big Data en Docker: Hadoop (HDFS) + Kafka latest (KRaft) + Spark + DWH
+# Optimizado para entorno de aula (Docker Desktop: 4 CPU / 8 GB RAM)
+# ==============================================================================
+
+services:
+  # ----------------------------------------------------------------------------
+  # 1. HADOOP HDFS (Almacenamiento distribuido)
+  # ----------------------------------------------------------------------------
+  namenode:
+    image: bde2020/hadoop-namenode:2.0.0-hadoop3.2.1-java8
+    container_name: namenode
+    hostname: namenode
+    restart: unless-stopped
+    ports:
+      - "50070:9870"   # Interfaz web NameNode (mapeada a 50070 para el lab)
+      - "9000:9000"    # Puerto RPC HDFS
+    volumes:
+      - hadoop_namenode:/hadoop/dfs/name
+      - ./lab-data:/lab-data
+    environment:
+      - CLUSTER_NAME=bigdata-lab
+    env_file:
+      - ./hadoop.env
+    networks:
+      - bigdata-net
+
+  datanode:
+    image: bde2020/hadoop-datanode:2.0.0-hadoop3.2.1-java8
+    container_name: datanode
+    hostname: datanode
+    restart: unless-stopped
+    depends_on:
+      - namenode
+    volumes:
+      - hadoop_datanode:/hadoop/dfs/data
+      - ./lab-data:/lab-data
+    environment:
+      - SERVICE_PRECONDITION=namenode:9870
+    env_file:
+      - ./hadoop.env
+    networks:
+      - bigdata-net
+
+  # ----------------------------------------------------------------------------
+  # 2. APACHE KAFKA (latest) en modo KRaft (Raft nativo, sin Zookeeper)
+  # ----------------------------------------------------------------------------
+  kafka:
+    image: apache/kafka:latest
+    container_name: kafka
+    hostname: kafka
+    user: "0:0"        # Evita AccessDeniedException de appuser sobre el volumen en Docker Desktop
+    restart: unless-stopped
+    ports:
+      - "9092:9092"    # Acceso desde Windows / host local
+    volumes:
+      - kafka_data:/tmp/kraft-combined-logs
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:29092,PLAINTEXT_HOST://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092,PLAINTEXT_HOST://localhost:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_LOG_DIRS: /tmp/kraft-combined-logs
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_NUM_PARTITIONS: 1
+      CLUSTER_ID: "4L6g3nShT-eMCtK--X86sw"
+      KAFKA_HEAP_OPTS: "-Xmx512M -Xms256M"
+    networks:
+      - bigdata-net
+
+  # ----------------------------------------------------------------------------
+  # 3. APACHE SPARK (Master + Worker)
+  # ----------------------------------------------------------------------------
+  spark-master:
+    image: apache/spark:3.5.3
+    container_name: spark-master
+    hostname: spark-master
+    restart: unless-stopped
+    command: /opt/spark/bin/spark-class org.apache.spark.deploy.master.Master
+    ports:
+      - "8080:8080"    # Interfaz web Spark Master
+      - "7077:7077"    # Puerto de envío de trabajos (spark-submit)
+    volumes:
+      - ./lab-data:/lab-data
+    environment:
+      - SPARK_MASTER_HOST=spark-master
+      - SPARK_MASTER_PORT=7077
+      - SPARK_MASTER_WEBUI_PORT=8080
+    networks:
+      - bigdata-net
+
+  spark-worker:
+    image: apache/spark:3.5.3
+    container_name: spark-worker
+    hostname: spark-worker
+    restart: unless-stopped
+    depends_on:
+      - spark-master
+    command: /opt/spark/bin/spark-class org.apache.spark.deploy.worker.Worker spark://spark-master:7077
+    ports:
+      - "8081:8081"    # Interfaz web Spark Worker
+    volumes:
+      - ./lab-data:/lab-data
+    environment:
+      - SPARK_WORKER_CORES=2
+      - SPARK_WORKER_MEMORY=2G
+      - SPARK_WORKER_WEBUI_PORT=8081
+    networks:
+      - bigdata-net
+
+  # ----------------------------------------------------------------------------
+  # 4. CAPA DWH (PostgreSQL) + PANEL WEB (Adminer) para Power BI
+  # ----------------------------------------------------------------------------
+  postgres-dwh:
+    image: postgres:16-alpine
+    container_name: postgres-dwh
+    hostname: postgres-dwh
+    restart: unless-stopped
+    ports:
+      - "5433:5432"    # Expuesto en 5433 para conectar desde Power BI Desktop
+    environment:
+      POSTGRES_DB: dwh
+      POSTGRES_USER: dwh
+      POSTGRES_PASSWORD: dwh
+    volumes:
+      - postgres_dwh_data:/var/lib/postgresql/data
+      - ./dwh/init:/docker-entrypoint-initdb.d
+    networks:
+      - bigdata-net
+
+  adminer:
+    image: adminer:latest
+    container_name: adminer
+    hostname: adminer
+    restart: unless-stopped
+    depends_on:
+      - postgres-dwh
+    ports:
+      - "8082:8080"    # Panel web Adminer
+    environment:
+      ADMINER_DEFAULT_SERVER: postgres-dwh
+    networks:
+      - bigdata-net
+
+# ------------------------------------------------------------------------------
+# VOLÚMENES PERSISTENTES Y RED INTERNA
+# ------------------------------------------------------------------------------
+volumes:
+  hadoop_namenode:
+  hadoop_datanode:
+  kafka_data:
+  postgres_dwh_data:
+
+networks:
+  bigdata-net:
+    driver: bridge
