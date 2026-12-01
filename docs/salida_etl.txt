@@ -1,0 +1,61 @@
+﻿id_envio            	string              	                    
+id_ruta             	string              	                    
+zona                	string              	                    
+vehiculo_id         	string              	                    
+producto            	string              	                    
+temperatura_c       	double              	                    
+retraso_min         	int                 	                    
+marca_tiempo        	timestamp           	                    
+500	30	21
+13	450
+== Parsed Logical Plan ==
+'Aggregate ['id_ruta, 'zona], ['id_ruta, 'zona, 'COUNT(1) AS total_envios#112, 'ROUND('AVG('retraso_min), 2) AS retraso_medio_min#113, 'ROUND('AVG('temperatura_c), 2) AS temp_media_c#114]
++- 'Filter (isnotnull('temperatura_c) AND ('retraso_min >= 0))
+   +- 'UnresolvedRelation [telemetria_raw], [], false
+
+== Analyzed Logical Plan ==
+id_ruta: string, zona: string, total_envios: bigint, retraso_medio_min: double, temp_media_c: double
+Aggregate [id_ruta#18, zona#19], [id_ruta#18, zona#19, count(1) AS total_envios#112L, round(avg(retraso_min#23), 2) AS retraso_medio_min#113, round(avg(temperatura_c#22), 2) AS temp_media_c#114]
++- Filter (isnotnull(temperatura_c#22) AND (retraso_min#23 >= 0))
+   +- SubqueryAlias telemetria_raw
+      +- View (`telemetria_raw`, [id_envio#17,id_ruta#18,zona#19,vehiculo_id#20,producto#21,temperatura_c#22,retraso_min#23,marca_tiempo#24])
+         +- Relation [id_envio#17,id_ruta#18,zona#19,vehiculo_id#20,producto#21,temperatura_c#22,retraso_min#23,marca_tiempo#24] csv
+
+== Optimized Logical Plan ==
+Aggregate [id_ruta#18, zona#19], [id_ruta#18, zona#19, count(1) AS total_envios#112L, round(avg(retraso_min#23), 2) AS retraso_medio_min#113, round(avg(temperatura_c#22), 2) AS temp_media_c#114]
++- Project [id_ruta#18, zona#19, temperatura_c#22, retraso_min#23]
+   +- Filter (isnotnull(retraso_min#23) AND (isnotnull(temperatura_c#22) AND (retraso_min#23 >= 0)))
+      +- Relation [id_envio#17,id_ruta#18,zona#19,vehiculo_id#20,producto#21,temperatura_c#22,retraso_min#23,marca_tiempo#24] csv
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[id_ruta#18, zona#19], functions=[count(1), avg(retraso_min#23), avg(temperatura_c#22)], output=[id_ruta#18, zona#19, total_envios#112L, retraso_medio_min#113, temp_media_c#114])
+   +- Exchange hashpartitioning(id_ruta#18, zona#19, 200), ENSURE_REQUIREMENTS, [plan_id=221]
+      +- HashAggregate(keys=[id_ruta#18, zona#19], functions=[partial_count(1), partial_avg(retraso_min#23), partial_avg(temperatura_c#22)], output=[id_ruta#18, zona#19, count#128L, sum#129, count#130L, sum#131, count#132L])
+         +- Filter ((isnotnull(retraso_min#23) AND isnotnull(temperatura_c#22)) AND (retraso_min#23 >= 0))
+            +- FileScan csv [id_ruta#18,zona#19,temperatura_c#22,retraso_min#23] Batched: false, DataFilters: [isnotnull(retraso_min#23), isnotnull(temperatura_c#22), (retraso_min#23 >= 0)], Format: CSV, Location: InMemoryFileIndex(1 paths)[hdfs://namenode:9000/datos/raw/telemetria_envios.csv], PartitionFilters: [], PushedFilters: [IsNotNull(retraso_min), IsNotNull(temperatura_c), GreaterThanOrEqual(retraso_min,0)], ReadSchema: struct<id_ruta:string,zona:string,temperatura_c:double,retraso_min:int>
+
+zona=Centro
+zona=Este
+zona=Norte
+zona=Oeste
+zona=Sur
+Centro	RUTA-C01	27	11.56	5.41
+Centro	RUTA-C02	32	13.47	5.3
+Centro	RUTA-C03	28	15.57	5.77
+Este	RUTA-E01	35	12.26	5.1
+Este	RUTA-E02	49	18.63	5.19
+Norte	RUTA-N01	29	15.07	5.18
+Norte	RUTA-N02	26	19.92	6.06
+Norte	RUTA-N03	34	10.44	5.15
+Oeste	RUTA-O01	48	21.94	5.69
+Oeste	RUTA-O02	47	19.02	6.38
+Sur	RUTA-S01	29	18.07	4.82
+Sur	RUTA-S02	30	12.57	6.46
+Sur	RUTA-S03	36	9.28	5.29
+== Physical Plan ==
+*(1) Project [id_ruta#97, temp_media_c#100]
++- *(1) ColumnarToRow
+   +- FileScan parquet spark_catalog.default.resumen_rutas[id_ruta#97,temp_media_c#100,zona#101] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[hdfs://namenode:9000/datos/curated/resumen_rutas/zona=Norte], PartitionFilters: [isnotnull(zona#101), (zona#101 = Norte)], PushedFilters: [], ReadSchema: struct<id_ruta:string,temp_media_c:double>
+
+

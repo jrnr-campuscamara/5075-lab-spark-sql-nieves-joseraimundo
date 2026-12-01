@@ -87,9 +87,12 @@ services:
     command: /opt/spark/bin/spark-class org.apache.spark.deploy.master.Master
     ports:
       - "8080:8080"    # Interfaz web Spark Master
-      - "7077:7077"    # Puerto de envío de trabajos (spark-submit)
+      - "7077:7077"   # Puerto de envío de trabajos (spark-submit)
+      - "4040:4040"    # Spark UI de la aplicación activa (Fase 3
     volumes:
       - ./lab-data:/lab-data
+      - ./sql:/opt/lab/sql
+      - ./src:/opt/lab/src
     environment:
       - SPARK_MASTER_HOST=spark-master
       - SPARK_MASTER_PORT=7077
