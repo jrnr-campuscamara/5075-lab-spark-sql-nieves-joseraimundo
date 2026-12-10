@@ -1,0 +1,5 @@
+== Physical Plan ==
+org.apache.spark.sql.AnalysisException: Queries with streaming sources must be executed with writeStream.start();
+kafka
+26/12/10 18:10:09 WARN ResolveWriteToStream: spark.sql.adaptive.enabled is not supported in streaming DataFrames/Datasets and will be disabled.
+26/12/10 18:10:09 WARN AdminClientConfig: These configurations '[key.deserializer, value.deserializer, enable.auto.commit, max.poll.records, auto.offset.reset]' were supplied but are not used yet.
